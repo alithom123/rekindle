@@ -1,13 +1,20 @@
 """CLI entry point for rekindle."""
 
+import os
 from pathlib import Path
 
 import click
 from dotenv import load_dotenv
 
-# Load .env from the project root (walk up from this file)
-_env_file = Path(__file__).resolve().parents[3] / ".env"
-load_dotenv(_env_file, override=True)
+# Load .env — check CWD first, then fall back to the project source tree
+_env_candidates = [
+    Path.cwd() / ".env",
+    Path(__file__).resolve().parents[2] / ".env",
+]
+for _env_file in _env_candidates:
+    if _env_file.exists():
+        load_dotenv(_env_file, override=True)
+        break
 
 from rekindle.convert import markdown_to_epub
 from rekindle.generate import generate, summarize
@@ -66,20 +73,32 @@ def create(prompt, output, title, author):
 
 @main.command()
 @click.argument("epub_path", type=click.Path(exists=True))
-@click.option("--kindle-email", required=True, help="Your @kindle.com email address.")
-@click.option("--smtp-host", default="smtp.gmail.com", help="SMTP server host.")
-@click.option("--smtp-port", default=587, help="SMTP server port.")
-@click.option("--sender-email", required=True, help="Your email address.")
-@click.option("--sender-password", required=True, help="Your email password or app password.")
-def send(epub_path, kindle_email, smtp_host, smtp_port, sender_email, sender_password):
-    """Send an EPUB file to your Kindle."""
-    click.echo(f"Sending {epub_path} to {kindle_email}...")
+@click.option("--to", "kindle_emails", multiple=True, help="Kindle email(s) to send to. Overrides KINDLE_EMAILS env var.")
+@click.option("--smtp-host", envvar="SMTP_HOST", default="smtp.gmail.com", help="SMTP server host.")
+@click.option("--smtp-port", envvar="SMTP_PORT", default=587, help="SMTP server port.")
+@click.option("--sender-email", envvar="SENDER_EMAIL", required=True, help="Your email address.")
+@click.option("--sender-password", envvar="SENDER_PASSWORD", required=True, help="Your email password or app password.")
+def send(epub_path, kindle_emails, smtp_host, smtp_port, sender_email, sender_password):
+    """Send an EPUB file to your Kindle(s).
+
+    By default sends to all addresses in KINDLE_EMAILS. Use --to to override.
+    """
+    if not kindle_emails:
+        env_emails = os.environ.get("KINDLE_EMAILS", "")
+        kindle_emails = [e.strip() for e in env_emails.split(",") if e.strip()]
+
+    if not kindle_emails:
+        raise click.UsageError("No Kindle emails. Set KINDLE_EMAILS in .env or use --to.")
+
+    for email in kindle_emails:
+        click.echo(f"Sending {epub_path} to {email}...")
+
     send_to_kindle(
         epub_path=Path(epub_path),
-        kindle_email=kindle_email,
+        kindle_emails=list(kindle_emails),
         smtp_host=smtp_host,
         smtp_port=smtp_port,
         sender_email=sender_email,
         sender_password=sender_password,
     )
-    click.echo("Sent!")
+    click.echo(f"Sent to {len(kindle_emails)} device(s)!")
