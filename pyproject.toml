@@ -1,0 +1,24 @@
+[project]
+name = "rekindle"
+version = "0.1.0"
+description = "Convert web content and AI-generated text to Kindle-ready ebooks"
+readme = "README.md"
+authors = [
+    { name = "Ali Thompson", email = "alithom123@gmail.com" }
+]
+requires-python = ">=3.11"
+dependencies = [
+    "httpx>=0.27",
+    "beautifulsoup4>=4.12",
+    "markdownify>=0.14",
+    "anthropic>=0.42",
+    "click>=8.1",
+    "python-dotenv>=1.0",
+]
+
+[project.scripts]
+rekindle = "rekindle.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.10.7,<0.11.0"]
+build-backend = "uv_build"
